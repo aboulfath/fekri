@@ -1,0 +1,97 @@
+<!doctype html>
+
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ZEC">
+<title>ZEC/USDT</title>
+<style>
+:root{color-scheme:light dark}
+body{font-family:Tahoma,system-ui,sans-serif;max-width:420px;margin:auto;padding:16px;text-align:center}
+#price{font-size:56px;direction:ltr}
+label{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
+input,button{font:inherit;font-size:18px;padding:8px;text-align:center}
+input{width:140px}
+button{width:100%}
+.box{padding:10px;margin:8px 0;border-radius:8px;background:#8883}
+.buy{background:#2ecc71;color:#000}
+.sell{background:#ff6b6b;color:#000}
+#log{direction:ltr;font-family:monospace;height:240px;overflow:auto;border:1px solid #8886;border-radius:8px;white-space:pre;padding:8px}
+</style>
+</head>
+<body>
+<h3>ZEC/USDT نوبیتکس</h3>
+<div id="price">...</div>
+<label>حداقل قیمت <input id="low" inputmode="decimal"></label>
+<label>حداکثر قیمت <input id="high" inputmode="decimal"></label>
+<button id="save">ثبت</button>
+<div id="buy" class="box">خرید</div>
+<div id="sell" class="box">فروش</div>
+<div id="msg" class="box">دو عدد را وارد کنید و ثبت بزنید</div>
+<div id="log"></div>
+<script>
+const $ = id => document.getElementById(id);
+const API = "https://apiv2.nobitex.ir/market/stats?srcCurrency=zec&dstCurrency=usdt";
+let low = 0, high = 0, last = null, zone = "", audio = null;
+try {
+$("low").value = localStorage.getItem("low") || "";
+$("high").value = localStorage.getItem("high") || "";
+} catch (e) {}
+
+function beep() {
+if (!audio) return;
+const o = audio.createOscillator();
+o.connect(audio.destination);
+o.start();
+o.stop(audio.currentTime + 0.4);
+}
+
+$("save").onclick = () => {
+low = Number($("low").value);
+high = Number($("high").value);
+if (!(low > 0 && high > low)) {
+low = high = 0;
+$("msg").textContent = "دو عدد درست وارد کنید (حداقل کمتر از حداکثر)";
+return;
+}
+audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+zone = "";
+$("msg").textContent = "ثبت شد";
+try {
+localStorage.setItem("low", low);
+localStorage.setItem("high", high);
+} catch (e) {}
+};
+
+async function tick() {
+try {
+const data = await (await fetch(API, {cache: "no-store"})).json();
+const p = Number(data.stats["zec-usdt"].latest);
+const diff = last === null ? 0 : p - last;
+last = p;
+$("price").textContent = p;
+const line = new Date().toLocaleTimeString("en-GB") + " " + p + " " +
+(diff >= 0 ? "+" : "") + diff.toFixed(2);
+$("log").textContent = (line + "\n" + $("log").textContent).split("\n").slice(0, 100).join("\n");
+const z = low && p <= low ? "buy" : high && p >= high ? "sell" : "";
+$("buy").className = "box" + (z === "buy" ? " buy" : "");
+$("sell").className = "box" + (z === "sell" ? " sell" : "");
+$("buy").textContent = z === "buy" ? "خرید: " + p : "خرید";
+$("sell").textContent = z === "sell" ? "فروش: " + p : "فروش";
+if (z) $("msg").textContent = z === "buy" ? "قیمت به حداقل انتخابی رسید" : "قیمت به حداکثر انتخابی رسید";
+else if (zone) $("msg").textContent = "قیمت بین دو عدد است";
+if (z && z !== zone) beep();
+zone = z;
+} catch (e) {
+$("msg").textContent = "خطا در دریافت قیمت";
+zone = "";
+}
+setTimeout(tick, 5000);
+}
+tick();
+</script>
+
+</body>
+</html>on
