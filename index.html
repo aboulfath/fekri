@@ -93,5 +93,71 @@ setTimeout(tick, 5000);
 tick();
 </script>
 
+<div id="ind" class="box">در حال محاسبه...</div>
+<script>
+(() => {
+const ema = (a, n) => {
+let e = a.slice(0, n).reduce((s, x) => s + x, 0) / n;
+const out = [e];
+for (let i = n; i < a.length; i++) { e += (a[i] - e) * 2 / (n + 1); out.push(e); }
+return out;
+};
+const rsi = (a, n) => {
+let up = 0, down = 0;
+const out = [];
+for (let i = 1; i < a.length; i++) {
+const d = a[i] - a[i - 1];
+const k = Math.min(i, n);
+up += (Math.max(d, 0) - up) / k;
+down += (Math.max(-d, 0) - down) / k;
+if (i >= n) out.push(up + down ? 100 * up / (up + down) : 50);
+}
+return out;
+};
+const last = a => a[a.length - 1];
+let was = false, audio = null;
+document.getElementById("save").addEventListener("click", () => {
+audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+});
+const run = async () => {
+const box = document.getElementById("ind");
+try {
+const now = Math.floor(Date.now() / 1000);
+const url = "https://apiv2.nobitex.ir/market/udf/history?symbol=ZECUSDT&resolution=30&countback=500&to=" + now;
+const d = await (await fetch(url, {cache: "no-store"})).json();
+const c = d.c.map(Number).filter((x, i) => d.t[i] + 1800 <= now);
+if (c.length < 100) throw new Error("data");
+const price = last(c), e20 = last(ema(c, 20));
+const r = rsi(c, 14);
+const rNow = last(r), rSig = r.slice(-14).reduce((s, x) => s + x, 0) / 14;
+const fast = ema(c, 12).slice(14), slow = ema(c, 26);
+const macd = slow.map((x, i) => fast[i] - x);
+const m = last(macd), mSig = last(ema(macd, 9));
+const ok = [price > e20, rNow > rSig && rNow > 50, m > mSig];
+const mark = v => v ? "✅ " : "❌ ";
+const all = ok.every(Boolean);
+box.innerText = [
+mark(ok[0]) + "قیمت " + price + " / EMA20 " + e20.toFixed(2),
+mark(ok[1]) + "RSI " + rNow.toFixed(1) + " / سیگنال " + rSig.toFixed(1),
+mark(ok[2]) + "MACD " + m.toFixed(2) + " / سیگنال " + mSig.toFixed(2),
+all ? "شرایط خرید برقرار است" : "شرایط خرید برقرار نیست"
+].join("\n");
+box.className = "box" + (all ? " buy" : "");
+if (all && !was && audio) {
+const o = audio.createOscillator();
+o.connect(audio.destination);
+o.start();
+o.stop(audio.currentTime + 1);
+}
+was = all;
+} catch (e) {
+box.className = "box";
+box.innerText = "خطا در دریافت داده اندیکاتورها";
+}
+setTimeout(run, 30000);
+};
+run();
+})();
+</script>
 </body>
 </html>on
