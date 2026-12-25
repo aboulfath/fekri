@@ -159,13 +159,20 @@ setTimeout(run, 30000);
 run();
 })();
 </script>
-
 <style>#buy{display:none}</style>
-<div id="go" class="box">برای کنترل خرید، ثبت را بزنید</div>
+<div id="go" class="box">صبر کنید ⏳</div>
 <script>
 (() => {
 const el = id => document.getElementById(id);
 let min = 0, armed = false, done = false, audio = null;
+["low", "high"].forEach(i => {
+const f = el(i);
+f.style.direction = "ltr";
+f.style.textAlign = "left";
+f.addEventListener("focus", () => setTimeout(() => f.setSelectionRange(0, f.value.length), 50));
+});
+el("price").after(el("go"));
+el("go").style.fontSize = "26px";
 el("save").addEventListener("click", () => {
 min = Number(el("low").value);
 if (!(min > 0 && Number(el("high").value) > min)) min = 0;
@@ -188,11 +195,11 @@ o.start();
 o.stop(audio.currentTime + 1.5);
 }
 box.className = "box" + (done ? " buy" : "");
-box.textContent = done ? "خرید اوکی ✅ قیمت: " + p
-: armed ? "قیمت به حداقل رسید، منتظر سه شرط"
-: "منتظر رسیدن قیمت به حداقل";
+box.textContent = done ? "موقع خرید ✅ قیمت: " + p : "صبر کنید ⏳";
 }, 2000);
 })();
 </script>
+
+  
 </body>
 </html>
