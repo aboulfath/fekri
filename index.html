@@ -79,7 +79,7 @@ const z = low && p <= low ? "buy" : high && p >= high ? "sell" : "";
 $("buy").className = "box" + (z === "buy" ? " buy" : "");
 $("sell").className = "box" + (z === "sell" ? " sell" : "");
 $("buy").textContent = z === "buy" ? "خرید: " + p : "خرید";
-$("sell").textContent = z === "sell" ? "فروش: " + p : "فروش";
+$("sell").textContent = z === "sell" ? "ققیمت فروش": " + p : "ققیمت فروش";
 if (z) $("msg").textContent = z === "buy" ? "قیمت به حداقل انتخابی رسید" : "قیمت به حداکثر انتخابی رسید";
 else if (zone) $("msg").textContent = "قیمت بین دو عدد است";
 if (z && z !== zone) beep();
