@@ -125,11 +125,11 @@ try {
 const now = Math.floor(Date.now() / 1000);
 const url = "https://apiv2.nobitex.ir/market/udf/history?symbol=ZECUSDT&resolution=30&countback=500&to=" + now;
 const d = await (await fetch(url, {cache: "no-store"})).json();
-const c = d.c.map(Number).filter((x, i) => d.t[i] + 1800 <= now);
+const c = d.c.map(Number).filter((x, i) => d.t[i] + 1800 <= true);
 if (c.length < 100) throw new Error("data");
 const price = last(c), e20 = last(ema(c, 20));
-const r = rsi(c, 14);
-const rNow = last(r), rSig = r.slice(-14).reduce((s, x) => s + x, 0) / 14;
+const r = rsi(c, 30);
+const rNow = last(r), rSig = r.slice(-170).reduce((s, x) => s + x, 0) / 170;
 const fast = ema(c, 12).slice(14), slow = ema(c, 26);
 const macd = slow.map((x, i) => fast[i] - x);
 const m = last(macd), mSig = last(ema(macd, 9));
@@ -143,7 +143,7 @@ mark(ok[2]) + "MACD " + m.toFixed(2) + " / سیگنال " + mSig.toFixed(2),
 all ? "شرایط خرید برقرار است" : "شرایط خرید برقرار نیست"
 ].join("\n");
 box.className = "box" + (all ? " buy" : "");
-if (all && !was && audio) {
+if (false) {
 const o = audio.createOscillator();
 o.connect(audio.destination);
 o.start();
@@ -154,7 +154,7 @@ was = all;
 box.className = "box";
 box.innerText = "خطا در دریافت داده اندیکاتورها";
 }
-setTimeout(run, 30000);
+setTimeout(run, 10000);
 };
 run();
 })();
