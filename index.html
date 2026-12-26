@@ -159,47 +159,46 @@ setTimeout(run, 30000);
 run();
 })();
 </script>
+
+
 <style>#buy{display:none}</style>
 <div id="go" class="box">صبر کنید ⏳</div>
 <script>
 (() => {
 const el = id => document.getElementById(id);
-let min = 0, armed = false, done = false, audio = null;
+const box = el("go");
+let min = 0, done = false, audio = null;
 ["low", "high"].forEach(i => {
 const f = el(i);
 f.style.direction = "ltr";
 f.style.textAlign = "left";
 f.addEventListener("focus", () => setTimeout(() => f.setSelectionRange(0, f.value.length), 50));
 });
-el("price").after(el("go"));
-el("go").style.fontSize = "26px";
+el("price").after(box);
+box.style.fontSize = "20px";
+box.style.whiteSpace = "pre-line";
+const show = t => { box.textContent = t || "صبر کنید ⏳"; box.className = "box" + (t ? " buy" : ""); done = !!t; };
+try { show(localStorage.getItem("signal")); } catch (e) {}
 el("save").addEventListener("click", () => {
 min = Number(el("low").value);
 if (!(min > 0 && Number(el("high").value) > min)) min = 0;
-armed = false;
-done = false;
+show("");
+try { localStorage.removeItem("signal"); } catch (e) {}
 audio = audio || new (window.AudioContext || window.webkitAudioContext)();
 });
 setInterval(() => {
-const box = el("go");
 const p = Number(el("price").textContent);
-if (!min || !p) return;
-if (p <= min) armed = true;
-const ok = el("ind").classList.contains("buy");
-if (done && !ok) { done = false; armed = p <= min; }
-if (armed && ok && !done) {
-done = true;
+if (done || !min || !p || p > min || !el("ind").classList.contains("buy")) return;
+const t = "موقع خرید ✅\nقیمت: " + p + "\nساعت: " + new Date().toLocaleTimeString("en-GB") + "\n" + el("ind").innerText;
+show(t);
+try { localStorage.setItem("signal", t); } catch (e) {}
 const o = audio.createOscillator();
 o.connect(audio.destination);
 o.start();
 o.stop(audio.currentTime + 1.5);
-}
-box.className = "box" + (done ? " buy" : "");
-box.textContent = done ? "موقع خرید ✅ قیمت: " + p : "صبر کنید ⏳";
 }, 2000);
 })();
 </script>
-
   
 </body>
 </html>
