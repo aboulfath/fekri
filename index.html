@@ -58,6 +58,7 @@ alert("عددها درست نیست");
 return;
 }
 audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+if(done) setTimeout, 100);
 show("");
 high = false;
 try { localStorage.removeItem("signal"); } catch (e) {}
@@ -80,7 +81,8 @@ if (i >= n) out.push(up + down ? 100 * up / (up + down) : 50);
 return out;
 };
 const last = a => a[a.length - 1];
-const load = async path => (await fetch(api + path, {cache: "no-store"})).json();
+const load = async path => (await fetch(api + path, {cache: "no-store", signal: AbortSignal.timeout(8000)})).json();
+document.addEventListener("click", () => navigator.wakeLock && navigator.wakeLock.request("screen").catch(() => {}));
 const indicators = async () => {
 try {
 const to = Math.floor(Date.now() / 1000);
@@ -115,7 +117,7 @@ el("log").textContent = lines.join("\n");
 const up = max > 0 && price >= max;
 el("sell").textContent = up ? "فروش: " + price : "فروش";
 el("sell").className = "box" + (up ? " sell" : "");
-if (up && !high) beep();
+
 high = up;
 if (!done && ok && min > 0 && price <= min) {
 const t = "موقع خرید ✅\nقیمت: " + price + "\nساعت: " + new Date().toLocaleTimeString("en-GB") + "\n" + el("ind").textContent;
@@ -126,7 +128,7 @@ try { localStorage.setItem("signal", t); } catch (e) {}
 } catch (e) {
 el("price").textContent = "...";
 }
-setTimeout(tick, 5000);
+if(done) setTimeout(tick, 5000);
 };
 tick();
 </script>
