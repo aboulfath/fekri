@@ -4,98 +4,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ZEC">
 <title>ZEC/USDT</title>
 <style>
 :root{color-scheme:light dark}
-body{font-family:Tahoma,system-ui,sans-serif;max-width:420px;margin:auto;padding:16px;text-align:center}
-#price{font-size:56px;direction:ltr}
-label{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
-input,button{font:inherit;font-size:18px;padding:8px;text-align:center}
-input{width:140px}
+body{font-family:Tahoma,sans-serif;max-width:420px;margin:auto;padding:12px;text-align:center}
+#price{font-size:52px}
+input,button{font-size:20px;padding:8px}
+input{width:130px;direction:ltr;text-align:left}
 button{width:100%}
-.box{padding:10px;margin:8px 0;border-radius:8px;background:#8883}
+.box{padding:10px;margin:8px 0;border-radius:8px;background:#8883;white-space:pre-line}
 .buy{background:#2ecc71;color:#000}
 .sell{background:#ff6b6b;color:#000}
-#log{direction:ltr;font-family:monospace;height:240px;overflow:auto;border:1px solid #8886;border-radius:8px;white-space:pre;padding:8px}
 </style>
 </head>
 <body>
 <h3>ZEC/USDT نوبیتکس</h3>
 <div id="price">...</div>
-<label>حداقل قیمت <input id="low" inputmode="decimal"></label>
-<label>حداکثر قیمت <input id="high" inputmode="decimal"></label>
+<div id="go" class="box">صبر کنید ⏳</div>
+<p>حداقل قیمت <input id="low" inputmode="decimal"></p>
+<p>حداکثر قیمت <input id="high" inputmode="decimal"></p>
 <button id="save">ثبت</button>
-<div id="buy" class="box">خرید</div>
 <div id="sell" class="box">فروش</div>
-<div id="msg" class="box">دو عدد را وارد کنید و ثبت بزنید</div>
-<div id="log"></div>
+<div id="ind" class="box">در حال محاسبه...</div>
+<div id="log" class="box" dir="ltr">...</div>
 <script>
-const $ = id => document.getElementById(id);
-const API = "https://apiv2.nobitex.ir/market/stats?srcCurrency=zec&dstCurrency=usdt";
-let low = 0, high = 0, last = null, zone = "", audio = null;
-try {
-$("low").value = localStorage.getItem("low") || "";
-$("high").value = localStorage.getItem("high") || "";
-} catch (e) {}
-
-function beep() {
+const el = id => document.getElementById(id);
+const api = "https://apiv2.nobitex.ir/market/";
+let min = 0, max = 0, audio = null, done = false, high = false, price = 0, ok = false, count = 0, lines = [];
+const beep = () => {
 if (!audio) return;
 const o = audio.createOscillator();
 o.connect(audio.destination);
 o.start();
-o.stop(audio.currentTime + 0.4);
-}
-
-$("save").onclick = () => {
-low = Number($("low").value);
-high = Number($("high").value);
-if (!(low > 0 && high > low)) {
-low = high = 0;
-$("msg").textContent = "دو عدد درست وارد کنید (حداقل کمتر از حداکثر)";
+o.stop(audio.currentTime + 1);
+};
+const show = t => {
+done = !!t;
+el("go").textContent = t || "صبر کنید ⏳";
+el("go").className = "box" + (t ? " buy" : "");
+};
+["low", "high"].forEach(i => {
+el(i).onfocus = () => setTimeout(() => el(i).setSelectionRange(0, 99), 50);
+});
+try {
+show(localStorage.getItem("signal"));
+} catch (e) {}
+el("save").onclick = () => {
+min = Number(el("low").value);
+max = Number(el("high").value);
+if (!(min > 0 && max > min)) {
+min = max = 0;
+alert("عددها درست نیست");
 return;
 }
 audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-zone = "";
-$("msg").textContent = "ثبت شد";
-try {
-localStorage.setItem("low", low);
-localStorage.setItem("high", high);
-} catch (e) {}
+show("");
+high = false;
+try { localStorage.removeItem("signal"); } catch (e) {}
 };
-
-async function tick() {
-try {
-const data = await (await fetch(API, {cache: "no-store"})).json();
-const p = Number(data.stats["zec-usdt"].latest);
-const diff = last === null ? 0 : p - last;
-last = p;
-$("price").textContent = p;
-const line = new Date().toLocaleTimeString("en-GB") + " " + p + " " +
-(diff >= 0 ? "+" : "") + diff.toFixed(2);
-$("log").textContent = (line + "\n" + $("log").textContent).split("\n").slice(0, 100).join("\n");
-const z = low && p <= low ? "buy" : high && p >= high ? "sell" : "";
-$("buy").className = "box" + (z === "buy" ? " buy" : "");
-$("sell").className = "box" + (z === "sell" ? " sell" : "");
-$("buy").textContent = z === "buy" ? "خرید: " + p : "خرید";
-$("sell").textContent = z === "sell" ? "قفروش": " + p : "فروش";
-
-
-if (z && z !== zone) beep();
-zone = z;
-} catch (e) {
-$("msg").textContent = "خطا در دریافت قیمت";
-zone = "";
-}
-setTimeout(tick, 5000);
-}
-tick();
-</script>
-
-<div id="ind" class="box">در حال محاسبه...</div>
-<script>
-(() => {
 const ema = (a, n) => {
 let e = a.slice(0, n).reduce((s, x) => s + x, 0) / n;
 const out = [e];
@@ -106,8 +72,7 @@ const rsi = (a, n) => {
 let up = 0, down = 0;
 const out = [];
 for (let i = 1; i < a.length; i++) {
-const d = a[i] - a[i - 1];
-const k = Math.min(i, n);
+const d = a[i] - a[i - 1], k = Math.min(i, n);
 up += (Math.max(d, 0) - up) / k;
 down += (Math.max(-d, 0) - down) / k;
 if (i >= n) out.push(up + down ? 100 * up / (up + down) : 50);
@@ -115,90 +80,55 @@ if (i >= n) out.push(up + down ? 100 * up / (up + down) : 50);
 return out;
 };
 const last = a => a[a.length - 1];
-let was = false, audio = null;
-document.getElementById("save").addEventListener("click", () => {
-audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-});
-const run = async () => {
-const box = document.getElementById("ind");
+const load = async path => (await fetch(api + path, {cache: "no-store"})).json();
+const indicators = async () => {
 try {
-const now = Math.floor(Date.now() / 1000);
-const url = "https://apiv2.nobitex.ir/market/udf/history?symbol=ZECUSDT&resolution=30&countback=500&to=" + now;
-const d = await (await fetch(url, {cache: "no-store"})).json();
-const c = d.c.map(Number).filter((x, i) => d.t[i] + 1800 <= true);
-if (c.length < 100) throw new Error("data");
-const price = last(c), e20 = last(ema(c, 20));
+const to = Math.floor(Date.now() / 1000);
+const d = await load("udf/history?symbol=ZECUSDT&resolution=30&countback=500&to=" + to);
+const c = d.c.map(Number);
+const e20 = last(ema(c, 20));
 const r = rsi(c, 30);
-const rNow = last(r), rSig = r.slice(-170).reduce((s, x) => s + x, 0) / 170;
-const fast = ema(c, 12).slice(14), slow = ema(c, 26);
-const macd = slow.map((x, i) => fast[i] - x);
-const m = last(macd), mSig = last(ema(macd, 9));
-const ok = [price > e20, rNow > rSig && rNow > 50, m > mSig];
+const tail = r.slice(-170);
+const sig = tail.reduce((s, x) => s + x, 0) / tail.length;
+const fast = ema(c, 12).slice(14);
+const macd = ema(c, 26).map((x, i) => fast[i] - x);
+const m = last(macd), ms = last(ema(macd, 9));
+const list = [last(c) > e20, last(r) > sig && last(r) > 50, m > ms];
 const mark = v => v ? "✅ " : "❌ ";
-const all = ok.every(Boolean);
-box.innerText = [
-mark(ok[0]) + "قیمت " + price + " / EMA20 " + e20.toFixed(2),
-mark(ok[1]) + "RSI " + rNow.toFixed(1) + " / سیگنال " + rSig.toFixed(1),
-mark(ok[2]) + "MACD " + m.toFixed(2) + " / سیگنال " + mSig.toFixed(2),
-all ? "شرایط خرید برقرار است" : "شرایط خرید برقرار نیست"
-].join("\n");
-box.className = "box" + (all ? " buy" : "");
-if (false) {
-const o = audio.createOscillator();
-o.connect(audio.destination);
-o.start();
-o.stop(audio.currentTime + 1);
-}
-was = all;
+ok = list.every(Boolean);
+el("ind").textContent = mark(list[0]) + "EMA20: " + e20.toFixed(2) + "\n" +
+mark(list[1]) + "RSI: " + last(r).toFixed(1) + " / " + sig.toFixed(1) + "\n" +
+mark(list[2]) + "MACD: " + m.toFixed(2) + " / " + ms.toFixed(2);
 } catch (e) {
-box.className = "box";
-box.innerText = "خطا در دریافت داده اندیکاتورها";
+ok = false;
+el("ind").textContent = "خطای اندیکاتور: " + e.message;
 }
-setTimeout(run, 10000);
 };
-run();
-})();
-</script>
-
-
-<style>#buy{display:none}</style>
-<div id="go" class="box">صبر کنید ⏳</div>
-<script>
-(() => {
-const el = id => document.getElementById(id);
-const box = el("go");
-let min = 0, done = false, audio = null;
-["low", "high"].forEach(i => {
-const f = el(i);
-f.style.direction = "ltr";
-f.style.textAlign = "left";
-f.addEventListener("focus", () => setTimeout(() => f.setSelectionRange(0, f.value.length), 50));
-});
-el("price").after(box);
-box.style.fontSize = "20px";
-box.style.whiteSpace = "pre-line";
-const show = t => { box.textContent = t || "صبر کنید ⏳"; box.className = "box" + (t ? " buy" : ""); done = !!t; };
-try { show(localStorage.getItem("signal")); } catch (e) {}
-el("save").addEventListener("click", () => {
-min = Number(el("low").value);
-if (!(min > 0 && Number(el("high").value) > min)) min = 0;
-show("");
-try { localStorage.removeItem("signal"); } catch (e) {}
-audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-});
-setInterval(() => {
-const p = Number(el("price").textContent);
-if (done || !min || !p || p > min || !el("ind").classList.contains("buy")) return;
-const t = "موقع خرید ✅\nقیمت: " + p + "\nساعت: " + new Date().toLocaleTimeString("en-GB") + "\n" + el("ind").innerText;
+const tick = async () => {
+if (count++ % 2 === 0) await indicators();
+try {
+const d = await load("stats?srcCurrency=zec&dstCurrency=usdt");
+price = Number(d.stats["zec-usdt"].latest);
+el("price").textContent = price;
+lines = [new Date().toLocaleTimeString("en-GB") + " " + price].concat(lines).slice(0, 10);
+el("log").textContent = lines.join("\n");
+const up = max > 0 && price >= max;
+el("sell").textContent = up ? "فروش: " + price : "فروش";
+el("sell").className = "box" + (up ? " sell" : "");
+if (up && !high) beep();
+high = up;
+if (!done && ok && min > 0 && price <= min) {
+const t = "موقع خرید ✅\nقیمت: " + price + "\nساعت: " + new Date().toLocaleTimeString("en-GB") + "\n" + el("ind").textContent;
 show(t);
+beep();
 try { localStorage.setItem("signal", t); } catch (e) {}
-const o = audio.createOscillator();
-o.connect(audio.destination);
-o.start();
-o.stop(audio.currentTime + 1.5);
-}, 2000);
-})();
+}
+} catch (e) {
+el("price").textContent = "...";
+}
+setTimeout(tick, 5000);
+};
+tick();
 </script>
-  
 </body>
 </html>
