@@ -128,7 +128,7 @@ try { localStorage.setItem("signal", t); } catch (e) {}
 } catch (e) {
 el("price").textContent = "...";
 }
-if(done) setTimeout(tick, 5000);
+if(!done) setTimeout(tick, 5000);
 };
 tick();
 </script>
