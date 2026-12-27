@@ -256,15 +256,17 @@ lock();
 setInterval(follow, 200);
 </script>
 
- <script>
+<script>
 // زنگ پیوسته تا زدن دکمه قطع زنگ
 const mute = document.createElement("button");
 mute.textContent = "🔕 قطع زنگ";
-
-mute.style.color = on || testing ? "red" : "";
-if(on || testing) beep(2);
 el("state").after(mute);
 const ringing = () => (s.mode === "hold" || s.mode === "done") && s.msg !== s.ack && !s.msg.startsWith("خرید ثبت شد");
+el("save").addEventListener("click", () => {
+if (s.mode === "off") return;
+el("save").textContent = "✅ پایش فعال است";
+setTimeout(() => el("save").textContent = "ثبت و شروع", 2000);
+});
 let testing = false;
 el("test").onclick = () => { unlock(); testing = true; };
 mute.onclick = () => {
@@ -275,6 +277,7 @@ testing = false;
 };
 setInterval(() => {
 const on = ringing();
+mute.style.color = on || testing ? "red" : "";
 if (on || testing) beep(2);
 }, 1200);
 </script>
