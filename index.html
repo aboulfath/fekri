@@ -255,5 +255,26 @@ save(); lock(); follow(); render();
 lock();
 setInterval(follow, 200);
 </script>
+
+<script>
+// زنگ پیوسته تا زدن دکمه قطع زنگ
+const mute = document.createElement("button");
+mute.textContent = "🔕 قطع زنگ";
+mute.className = "sell";
+mute.style.cssText = "display:none;font-size:30px;padding:20px";
+el("state").after(mute);
+const ringing = () => (s.mode === "hold" || s.mode === "done") && s.msg !== s.ack && !s.msg.startsWith("خرید ثبت شد");
+mute.onclick = () => {
+  s.ack = s.msg;
+  save();
+  if (navigator.vibrate) navigator.vibrate(0);
+  mute.style.display = "none";
+};
+setInterval(() => {
+  const on = ringing();
+  mute.style.display = on ? "" : "none";
+  if (on) beep(2);
+}, 1200);
+</script>
 </body>
 </html>
