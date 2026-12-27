@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ZEC/USDT هوشمند</title>
+<title>ربات هشدار ارز</title>
 <style>
 :root{color-scheme:light dark}
 body{font-family:Tahoma,sans-serif;max-width:420px;margin:auto;padding:12px;text-align:center}
@@ -18,7 +18,9 @@ button{width:100%;margin:4px 0}
 </style>
 </head>
 <body>
-<h3>ZEC/USDT نوبیتکس</h3>
+<h3 id="title">نوبیتکس</h3>
+<p>ارز <input id="coin" dir="ltr" autocapitalize="characters" autocomplete="off" placeholder="BTC"></p>
+<button id="change">تغییر ارز</button>
 <div id="price">...</div>
 <small id="status">در حال اتصال...</small>
 <div id="state" class="box">صبر کنید ⏳</div>
@@ -35,7 +37,13 @@ button{width:100%;margin:4px 0}
 <script>
 const el = id => document.getElementById(id);
 const api = "https://apiv2.nobitex.ir/market/";
-const KEY = "zecSmart";
+let COIN = "ZEC";
+try { COIN = localStorage.getItem("coin") || "ZEC"; } catch (e) {}
+// تنظیمات هر ارز جدا ذخیره می‌شود
+const KEY = COIN === "ZEC" ? "zecSmart" : "smart_" + COIN;
+const fmt = x => Number(x.toPrecision(6));
+el("title").textContent = document.title = COIN + "/USDT نوبیتکس";
+el("coin").value = COIN;
 let s = {low:0, high:0, stop:0, mode:"off", entry:0, msg:""};
 try { s = Object.assign(s, JSON.parse(localStorage.getItem(KEY))); } catch (e) {}
 let price = 0, info = null, audio = null, nextInd = 0, lines = [];
@@ -95,7 +103,7 @@ return await r.json();
 
 const indicators = async () => {
 const to = Math.floor(Date.now() / 1000);
-const d = await load("udf/history?symbol=ZECUSDT&resolution=30&countback=500&to=" + to);
+const d = await load("udf/history?symbol=" + COIN + "USDT&resolution=30&countback=500&to=" + to);
 // فقط کندل‌های بسته‌شده، تا سیگنال وسط کندل عوض نشود
 const n = d.t.filter(t => Number(t) + 1800 <= to).length;
 if (n < 100) throw new Error("داده کافی نیست");
@@ -122,11 +130,11 @@ support: Math.min(...l.slice(-96)), resist: Math.max(...h.slice(-96)), time: Dat
 el("ind").textContent =
 mark(colors) + "الگو: ۳ قرمز و ۳ سبز\n" +
 mark(colors && bottom) + "کف الگو روی قرمز سوم\n" +
-mark(list[0]) + "قیمت بالای EMA20: " + e20.toFixed(2) + "\n" +
-"ℹ️ فقط اطلاع، EMA50: " + e50.toFixed(2) + "\n" +
+mark(list[0]) + "قیمت بالای EMA20: " + fmt(e20) + "\n" +
+"ℹ️ فقط اطلاع، EMA50: " + fmt(e50) + "\n" +
 mark(list[2]) + "RSI: " + last(r).toFixed(1) + " / " + sig.toFixed(1) + "\n" +
-mark(list[3]) + "MACD: " + m.toFixed(2) + " / " + ms.toFixed(2) + "\n" +
-"حمایت / مقاومت ۴۸ ساعت: " + info.support.toFixed(2) + " / " + info.resist.toFixed(2);
+mark(list[3]) + "MACD: " + m.toPrecision(3) + " / " + ms.toPrecision(3) + "\n" +
+"حمایت / مقاومت ۴۸ ساعت: " + fmt(info.support) + " / " + fmt(info.resist);
 };
 
 const render = () => {
@@ -142,7 +150,7 @@ el("state").className = "box " + ({armed:"wait", hold:"buy", done:"sell"}[s.mode
 };
 const signal = (mode, title, times) => {
 s.mode = mode;
-s.msg = title + "\nقیمت: " + price + "\nساعت: " + now();
+s.msg = title + " (" + COIN + ")\nقیمت: " + price + "\nساعت: " + now();
 save();
 beep(times);
 };
@@ -185,9 +193,9 @@ save(); render();
 el("suggest").onclick = () => {
 if (!info) return alert("هنوز اندیکاتورها آماده نیستند");
 const low = info.support + info.atr * 0.5;
-el("low").value = low.toFixed(2);
-el("stop").value = (info.support - info.atr).toFixed(2);
-el("high").value = Math.max(info.resist, low + info.atr * 3).toFixed(2);
+el("low").value = fmt(low);
+el("stop").value = fmt(info.support - info.atr);
+el("high").value = fmt(Math.max(info.resist, low + info.atr * 3));
 };
 el("bought").onclick = () => {
 if (!price || !read()) return;
@@ -197,7 +205,20 @@ signal("hold", "خرید ثبت شد", 1);
 render();
 };
 el("reset").onclick = () => { s.mode = "off"; s.msg = ""; save(); render(); };
-el("test").onclick = () => { unlock(); beep(2); };
+el("change").onclick = async () => {
+const coin = el("coin").value.trim().toUpperCase();
+if (!/^[A-Z0-9]+$/.test(coin)) return alert("نماد را انگلیسی بنویسید، مثل BTC");
+if (coin === COIN) return;
+if (s.mode === "hold" && !confirm("برای " + COIN + " خرید باز دارید و با تغییر ارز دیگر پایش نمی‌شود. ادامه می‌دهید؟")) return;
+try {
+const d = await load("stats?srcCurrency=" + coin.toLowerCase() + "&dstCurrency=usdt");
+if (!(Number(d.stats[coin.toLowerCase() + "-usdt"].latest) > 0)) throw new Error();
+} catch (e) {
+return alert("این ارز پیدا نشد یا ارتباط قطع است");
+}
+try { localStorage.setItem("coin", coin); } catch (e) { return alert("ذخیره ممکن نشد"); }
+location.reload();
+};
 
 const tick = async () => {
 if (Date.now() >= nextInd) {
@@ -210,8 +231,8 @@ el("ind").textContent = "خطای اندیکاتور: " + e.message;
 }
 }
 try {
-const d = await load("stats?srcCurrency=zec&dstCurrency=usdt");
-const p = Number(d.stats["zec-usdt"].latest);
+const d = await load("stats?srcCurrency=" + COIN.toLowerCase() + "&dstCurrency=usdt");
+const p = Number(d.stats[COIN.toLowerCase() + "-usdt"].latest);
 if (!(p > 0)) throw new Error("قیمت نامعتبر");
 price = p;
 el("price").textContent = price;
@@ -228,8 +249,6 @@ fill();
 render();
 tick();
 </script>
-
-
 <script>
 // تنظیم خودکار قیمت‌ها تا قبل از خرید
 const box = document.createElement("label");
@@ -238,10 +257,9 @@ el("suggest").before(box);
 const lock = () => ["low", "high", "stop"].forEach(i => el(i).readOnly = !!s.auto);
 const follow = () => {
 if (!s.auto || !info || s.mode === "hold" || s.mode === "done") return;
-const r = x => Math.round(x * 100) / 100;
-const low = r(info.support + info.atr * 0.5);
-const stop = r(info.support - info.atr);
-const high = r(Math.max(info.resist, low + info.atr * 3));
+const low = fmt(info.support + info.atr * 0.5);
+const stop = fmt(info.support - info.atr);
+const high = fmt(Math.max(info.resist, low + info.atr * 3));
 if (low === s.low && stop === s.stop && high === s.high) return;
 Object.assign(s, {low, stop, high});
 save(); fill(); render();
@@ -255,7 +273,6 @@ save(); lock(); follow(); render();
 lock();
 setInterval(follow, 200);
 </script>
-
 <script>
 // زنگ پیوسته تا زدن دکمه قطع زنگ
 const mute = document.createElement("button");
@@ -281,7 +298,5 @@ mute.style.color = on || testing ? "red" : "";
 if (on || testing) beep(2);
 }, 1200);
 </script>
-
-  
 </body>
 </html>
