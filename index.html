@@ -228,5 +228,32 @@ fill();
 render();
 tick();
 </script>
+
+
+<script>
+// تنظیم خودکار قیمت‌ها تا قبل از خرید
+const box = document.createElement("label");
+box.innerHTML = '<input type="checkbox" id="auto" style="width:auto"> تنظیم خودکار قیمت‌ها';
+el("suggest").before(box);
+const lock = () => ["low", "high", "stop"].forEach(i => el(i).readOnly = !!s.auto);
+const follow = () => {
+if (!s.auto || !info || s.mode === "hold" || s.mode === "done") return;
+const r = x => Math.round(x * 100) / 100;
+const low = r(info.support + info.atr * 0.5);
+const stop = r(info.support - info.atr);
+const high = r(Math.max(info.resist, low + info.atr * 3));
+if (low === s.low && stop === s.stop && high === s.high) return;
+Object.assign(s, {low, stop, high});
+save(); fill(); render();
+};
+el("auto").checked = !!s.auto;
+el("auto").onchange = () => {
+s.auto = el("auto").checked;
+if (s.auto && s.mode === "off") s.mode = "watch";
+save(); lock(); follow(); render();
+};
+lock();
+setInterval(follow, 200);
+</script>
 </body>
 </html>
