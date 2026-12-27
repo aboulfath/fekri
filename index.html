@@ -1,70 +1,73 @@
 <!doctype html>
-
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ZEC/USDT</title>
+<title>ZEC/USDT هوشمند</title>
 <style>
 :root{color-scheme:light dark}
 body{font-family:Tahoma,sans-serif;max-width:420px;margin:auto;padding:12px;text-align:center}
-#price{font-size:52px}
-input,button{font-size:20px;padding:8px}
-input{width:130px;direction:ltr;text-align:left}
-button{width:100%}
+#price{font-size:52px;direction:ltr}
+input,select,button{font:18px Tahoma,sans-serif;padding:8px;box-sizing:border-box}
+input{width:140px;direction:ltr}
+button{width:100%;margin:4px 0}
 .box{padding:10px;margin:8px 0;border-radius:8px;background:#8883;white-space:pre-line}
 .buy{background:#2ecc71;color:#000}
 .sell{background:#ff6b6b;color:#000}
+.wait{background:#f5c542;color:#000}
 </style>
 </head>
 <body>
 <h3>ZEC/USDT نوبیتکس</h3>
 <div id="price">...</div>
-<div id="go" class="box">صبر کنید ⏳</div>
-<p>حداقل قیمت <input id="low" inputmode="decimal"></p>
-<p>حداکثر قیمت <input id="high" inputmode="decimal"></p>
-<button id="save">ثبت</button>
-<div id="sell" class="box">فروش</div>
+<small id="status">در حال اتصال...</small>
+<div id="state" class="box">صبر کنید ⏳</div>
+<p>قیمت خرید (حداکثر) <input id="low" inputmode="decimal"></p>
+<p>قیمت فروش (هدف) <input id="high" inputmode="decimal"></p>
+<p>حد ضرر <input id="stop" inputmode="decimal"></p>
+<button id="suggest">پیشنهاد هوشمند قیمت‌ها</button>
+<button id="save">ثبت و شروع</button>
+<button id="bought">خریده‌ام (با قیمت فعلی)</button>
+<button id="reset">شروع دوباره</button>
+<button id="test">تست صدا</button>
 <div id="ind" class="box">در حال محاسبه...</div>
 <div id="log" class="box" dir="ltr">...</div>
 <script>
 const el = id => document.getElementById(id);
 const api = "https://apiv2.nobitex.ir/market/";
-let min = 0, max = 0, audio = null, done = false, high = false, price = 0, ok = false, count = 0, lines = [];
-const beep = () => {
-if (!audio) return;
-const o = audio.createOscillator();
-o.connect(audio.destination);
-o.start();
-o.stop(audio.currentTime + 1);
-};
-const show = t => {
-done = !!t;
-el("go").textContent = t || "صبر کنید ⏳";
-el("go").className = "box" + (t ? " buy" : "");
-};
-["low", "high"].forEach(i => {
-el(i).onfocus = () => setTimeout(() => el(i).setSelectionRange(0, 99), 50);
-});
+const KEY = "zecSmart";
+let s = {low:0, high:0, stop:0, mode:"off", entry:0, msg:""};
+try { s = Object.assign(s, JSON.parse(localStorage.getItem(KEY))); } catch (e) {}
+let price = 0, info = null, audio = null, nextInd = 0, lines = [];
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
+const now = () => new Date().toLocaleTimeString("en-GB");
+const num = v => Number(String(v).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace("٫", "."));
+
+const unlock = () => {
 try {
-show(localStorage.getItem("signal"));
-} catch (e) {}
-el("save").onclick = () => {
-min = Number(el("low").value);
-max = Number(el("high").value);
-if (!(min > 0 && max > min)) {
-min = max = 0;
-alert("عددها درست نیست");
-return;
-}
 audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-if(done) setTimeout(tick, 100);
-show("");
-high = false;
-try { localStorage.removeItem("signal"); } catch (e) {}
+audio.resume();
+} catch (e) {}
+if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {});
 };
+document.addEventListener("click", unlock);
+document.addEventListener("visibilitychange", () => {
+if (!document.hidden && audio && navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {});
+});
+const beep = times => {
+if (navigator.vibrate) navigator.vibrate(Array(times * 2).fill(300));
+if (!audio) return;
+for (let i = 0; i < times; i++) {
+const o = audio.createOscillator(), t = audio.currentTime + i * 0.6;
+o.frequency.value = 880;
+o.connect(audio.destination);
+o.start(t);
+o.stop(t + 0.4);
+}
+};
+
 const ema = (a, n) => {
-let e = a.slice(0, n).reduce((s, x) => s + x, 0) / n;
+let e = a.slice(0, n).reduce((x, y) => x + y, 0) / n;
 const out = [e];
 for (let i = n; i < a.length; i++) { e += (a[i] - e) * 2 / (n + 1); out.push(e); }
 return out;
@@ -81,55 +84,148 @@ if (i >= n) out.push(up + down ? 100 * up / (up + down) : 50);
 return out;
 };
 const last = a => a[a.length - 1];
-const load = async path => (await fetch(api + path, {cache: "no-store", signal: AbortSignal.timeout(8000)})).json();
-document.addEventListener("click", () => navigator.wakeLock && navigator.wakeLock.request("screen").catch(() => {}));
-const indicators = async () => {
+const load = async path => {
+const c = new AbortController(), t = setTimeout(() => c.abort(), 8000);
 try {
+const r = await fetch(api + path, {cache:"no-store", signal:c.signal});
+if (!r.ok) throw new Error("HTTP " + r.status);
+return await r.json();
+} finally { clearTimeout(t); }
+};
+
+const indicators = async () => {
 const to = Math.floor(Date.now() / 1000);
 const d = await load("udf/history?symbol=ZECUSDT&resolution=30&countback=500&to=" + to);
-const c = d.c.map(Number);
-const e20 = last(ema(c, 20));
-const r = rsi(c, 30);
-const tail = r.slice(-170);
-const sig = tail.reduce((s, x) => s + x, 0) / tail.length;
+// فقط کندل‌های بسته‌شده، تا سیگنال وسط کندل عوض نشود
+const n = d.t.filter(t => Number(t) + 1800 <= to).length;
+if (n < 100) throw new Error("داده کافی نیست");
+const c = d.c.slice(0, n).map(Number), h = d.h.slice(0, n).map(Number), o = d.o.slice(0, n).map(Number), l = d.l.slice(0, n).map(Number);
+const e20 = last(ema(c, 20)), e50 = last(ema(c, 50));
+const r = rsi(c, 30), tail = r.slice(-170);
+const sig = tail.reduce((x, y) => x + y, 0) / tail.length;
 const fast = ema(c, 12).slice(14);
 const macd = ema(c, 26).map((x, i) => fast[i] - x);
 const m = last(macd), ms = last(ema(macd, 9));
-const list = [last(c) > e20, last(r) > sig && last(r) > 50, m > ms];
+const atr = h.slice(-14).reduce((sum, x, i) => {
+const j = n - 14 + i;
+return sum + Math.max(x - l[j], Math.abs(x - c[j - 1]), Math.abs(l[j] - c[j - 1]));
+}, 0) / 14;
+const list = [last(c) > e20, e20 > e50, last(r) > sig && last(r) > 50, m > ms];
 const mark = v => v ? "✅ " : "❌ ";
-ok = list.every(Boolean);
-el("ind").textContent = mark(list[0]) + "EMA20: " + e20.toFixed(2) + "\n" +
-mark(list[1]) + "RSI: " + last(r).toFixed(1) + " / " + sig.toFixed(1) + "\n" +
-mark(list[2]) + "MACD: " + m.toFixed(2) + " / " + ms.toFixed(2);
+// شش کندل بسته آخر: سه قرمز و بعد سه سبز؛ کف الگو روی قرمز سوم
+const colors = c.slice(-6).every((x, i) => i < 3 ? x < o[n - 6 + i] : x > o[n - 6 + i]);
+const bottom = l[n - 4] === Math.min(...l.slice(-6));
+info = {
+ok: list[0] && list[2] && list[3], pattern: colors && bottom, bottom: l[n - 4], atr,
+support: Math.min(...l.slice(-96)), resist: Math.max(...h.slice(-96)), time: Date.now()
+};
+el("ind").textContent =
+mark(colors) + "الگو: ۳ قرمز و ۳ سبز\n" +
+mark(colors && bottom) + "کف الگو روی قرمز سوم\n" +
+mark(list[0]) + "قیمت بالای EMA20: " + e20.toFixed(2) + "\n" +
+"ℹ️ فقط اطلاع، EMA50: " + e50.toFixed(2) + "\n" +
+mark(list[2]) + "RSI: " + last(r).toFixed(1) + " / " + sig.toFixed(1) + "\n" +
+mark(list[3]) + "MACD: " + m.toFixed(2) + " / " + ms.toFixed(2) + "\n" +
+"حمایت / مقاومت ۴۸ ساعت: " + info.support.toFixed(2) + " / " + info.resist.toFixed(2);
+};
+
+const render = () => {
+const text = {
+off: "قیمت‌ها را وارد کنید و ثبت را بزنید",
+watch: "در انتظار رسیدن قیمت به " + s.low,
+armed: "قیمت به محدوده خرید رسید؛ منتظر الگوی کندلی و سه شرط ⏳",
+hold: s.msg + (price ? "\nسود/زیان: " + ((price / s.entry - 1) * 100).toFixed(2) + "٪ (بدون کارمزد)" : ""),
+done: s.msg
+};
+el("state").textContent = text[s.mode];
+el("state").className = "box " + ({armed:"wait", hold:"buy", done:"sell"}[s.mode] || "");
+};
+const signal = (mode, title, times) => {
+s.mode = mode;
+s.msg = title + "\nقیمت: " + price + "\nساعت: " + now();
+save();
+beep(times);
+};
+const decide = () => {
+const fresh = info && Date.now() - info.time < 60000;
+if (s.mode === "watch" || s.mode === "armed") {
+// کف الگو باید به قیمت خرید رسیده باشد و قیمت فعلی زیاد دور نشده باشد
+if (fresh && price > s.stop && info.pattern && info.ok && info.bottom <= s.low && price <= s.low + info.atr) {
+s.entry = price;
+signal("hold", "موقع خرید ✅", 3);
+} else {
+const near = price <= s.low && price > s.stop;
+if (near && s.mode === "watch") beep(1);
+s.mode = near ? "armed" : "watch";
+save();
+}
+}
+if (s.mode === "hold") {
+if (price >= s.high) signal("done", "هدف رسید، موقع فروش 💰", 3);
+else if (price <= s.stop) signal("done", "حد ضرر فعال شد ⚠️", 5);
+}
+render();
+};
+
+const fill = () => ["low", "high", "stop"].forEach(i => el(i).value = s[i] || "");
+const read = () => {
+const low = num(el("low").value), high = num(el("high").value), stop = num(el("stop").value);
+if (!(stop > 0 && low > stop && high > low)) {
+alert("باید: حد ضرر < قیمت خرید < قیمت فروش");
+return false;
+}
+Object.assign(s, {low, high, stop});
+return true;
+};
+el("save").onclick = () => {
+if (!read()) return;
+if (s.mode !== "hold") s.mode = "watch";
+save(); render();
+};
+el("suggest").onclick = () => {
+if (!info) return alert("هنوز اندیکاتورها آماده نیستند");
+const low = info.support + info.atr * 0.5;
+el("low").value = low.toFixed(2);
+el("stop").value = (info.support - info.atr).toFixed(2);
+el("high").value = Math.max(info.resist, low + info.atr * 3).toFixed(2);
+};
+el("bought").onclick = () => {
+if (!price || !read()) return;
+if (!(price > s.stop && price < s.high)) return alert("قیمت فعلی بیرون از محدوده حد ضرر و هدف است");
+s.entry = price;
+signal("hold", "خرید ثبت شد", 1);
+render();
+};
+el("reset").onclick = () => { s.mode = "off"; s.msg = ""; save(); render(); };
+el("test").onclick = () => { unlock(); beep(2); };
+
+const tick = async () => {
+if (Date.now() >= nextInd) {
+try {
+await indicators();
+nextInd = Date.now() + 20000;
 } catch (e) {
-ok = false;
+info = null;
 el("ind").textContent = "خطای اندیکاتور: " + e.message;
 }
-};
-const tick = async () => {
-if (count++ % 2 === 0) await indicators();
+}
 try {
 const d = await load("stats?srcCurrency=zec&dstCurrency=usdt");
-price = Number(d.stats["zec-usdt"].latest);
+const p = Number(d.stats["zec-usdt"].latest);
+if (!(p > 0)) throw new Error("قیمت نامعتبر");
+price = p;
 el("price").textContent = price;
-lines = [new Date().toLocaleTimeString("en-GB") + " " + price].concat(lines).slice(0, 10);
+el("status").textContent = "به‌روز شد: " + now();
+lines = [now() + " " + price].concat(lines).slice(0, 10);
 el("log").textContent = lines.join("\n");
-const up = max > 0 && price >= max;
-el("sell").textContent = up ? "فروش: " + price : "فروش";
-el("sell").className = "box" + (up ? " sell" : "");
-
-high = up;
-if (!done && ok && min > 0 && price <= min) {
-const t = "موقع خرید ✅\nقیمت: " + price + "\nساعت: " + new Date().toLocaleTimeString("en-GB") + "\n" + el("ind").textContent;
-show(t);
-beep();
-try { localStorage.setItem("signal", t); } catch (e) {}
-}
+decide();
 } catch (e) {
-el("price").textContent = "...";
+el("status").textContent = "⚠️ قطع ارتباط؛ قیمت نمایش‌داده‌شده قدیمی است";
 }
-if(!done) setTimeout(tick, 5000);
+setTimeout(tick, 5000);
 };
+fill();
+render();
 tick();
 </script>
 </body>
