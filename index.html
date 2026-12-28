@@ -120,19 +120,17 @@ return sum + Math.max(x - l[j], Math.abs(x - c[j - 1]), Math.abs(l[j] - c[j - 1]
 }, 0) / 14;
 const list = [last(c) > e20, e20 > e50, last(r) > sig && last(r) > 50, m > ms];
 const mark = v => v ? "✅ " : "❌ ";
- // سه کندل بسته آخر: قرمز، قرمز، سبز
-  const [a, b, g] = [n - 3, n - 2, n - 1];
-  const colors = c[a] < o[a] && c[b] < o[b] && c[g] > o[g];
-  const closes = c[a] > c[b] && c[b] < o[g];
-  info = {
-    ok: list[0] && list[2] && list[3], pattern: colors && closes, bottom: Math.min(l[a], l[b], l[g]), atr,
-    support: Math.min(...l.slice(-96)), resist: Math.max(...h.slice(-96)), time: Date.now()
-  };
-  el("ind").textContent =
-    mark(colors) + "الگو: قرمز، قرمز، سبز\n" +
-    mark(closes) + "کلوز ۲ پایین‌تر از کلوز ۱ و ۳\n" +
-
-  
+// سه کندل بسته آخر: قرمز، قرمز، سبز
+const [a, b, g] = [n - 3, n - 2, n - 1];
+const colors = c[a] < o[a] && c[b] < o[b] && c[g] > o[g];
+const closes = c[a] > c[b] && c[b] < c[g];
+info = {
+ok: list[0] && list[2] && list[3], pattern: colors && closes, end1: Number(d.t[a]) + 1800, atr,
+support: Math.min(...l.slice(-96)), resist: Math.max(...h.slice(-96)), time: Date.now()
+};
+el("ind").textContent =
+mark(colors) + "الگو: قرمز، قرمز، سبز\n" +
+mark(closes) + "کلوز ۲ پایین‌تر از کلوز ۱ و ۳\n" +
 mark(list[0]) + "قیمت بالای EMA20: " + fmt(e20) + "\n" +
 "ℹ️ فقط اطلاع، EMA50: " + fmt(e50) + "\n" +
 mark(list[2]) + "RSI: " + last(r).toFixed(1) + " / " + sig.toFixed(1) + "\n" +
@@ -159,16 +157,18 @@ beep(times);
 };
 const decide = () => {
 const fresh = info && Date.now() - info.time < 60000;
-if (s.mode === "watch" || s.mode === "armed") {
-// کف الگو باید به قیمت خرید رسیده باشد و قیمت فعلی زیاد دور نشده باشد
-if (fresh && price > s.stop && info.pattern && info.ok && info.bottom <= s.low && price <= s.low + info.atr) {
+// از اولین رسیدن به قیمت خرید، کنترل تا برقراری شرط ادامه دارد
+if (s.mode === "watch" && price <= s.low && price > s.stop) {
+s.mode = "armed";
+s.armedAt = Date.now();
+save();
+beep(1);
+}
+if (s.mode === "armed") {
+if (price <= s.stop) { s.mode = "watch"; save(); }
+else if (fresh && info.pattern && info.ok && info.end1 > s.armedAt / 1000 && price <= s.low + info.atr) {
 s.entry = price;
 signal("hold", "موقع خرید ✅", 3);
-} else {
-const near = price <= s.low && price > s.stop;
-if (near && s.mode === "watch") beep(1);
-s.mode = near ? "armed" : "watch";
-save();
 }
 }
 if (s.mode === "hold") {
@@ -208,6 +208,7 @@ signal("hold", "خرید ثبت شد", 1);
 render();
 };
 el("reset").onclick = () => { s.mode = "off"; s.msg = ""; save(); render(); };
+el("test").onclick = () => { unlock(); beep(2); };
 el("change").onclick = async () => {
 const coin = el("coin").value.trim().toUpperCase();
 if (!/^[A-Z0-9]+$/.test(coin)) return alert("نماد را انگلیسی بنویسید، مثل BTC");
@@ -259,10 +260,11 @@ box.innerHTML = '<input type="checkbox" id="auto" style="width:auto"> تنظیم
 el("suggest").before(box);
 const lock = () => ["low", "high", "stop"].forEach(i => el(i).readOnly = !!s.auto);
 const follow = () => {
-if (!s.auto || !info || s.mode === "hold" || s.mode === "done") return;
-const low = fmt(info.support + info.atr * 0.5);
-const stop = fmt(info.support - info.atr);
-const high = fmt(Math.max(info.resist, low + info.atr * 3));
+if (!s.auto || !info || s.mode !== "off" && s.mode !== "watch") return;
+const r = fmt;
+const low = r(info.support + info.atr * 0.5);
+const stop = r(info.support - info.atr);
+const high = r(Math.max(info.resist, low + info.atr * 3));
 if (low === s.low && stop === s.stop && high === s.high) return;
 Object.assign(s, {low, stop, high});
 save(); fill(); render();
