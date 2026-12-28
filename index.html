@@ -19,7 +19,7 @@ button{width:100%;margin:4px 0}
 </head>
 <body>
 <h3 id="title">نوبیتکس</h3>
-<small>نسخه 11</small>
+<small>نسخه 12</small>
 <script>
 // اگر خطایی رخ دهد، روی صفحه نشان داده می‌شود
 window.onerror = (m, src, line) => document.body.insertAdjacentHTML("afterbegin", "<div style='background:#ff6b6b;color:#000;padding:8px' dir='ltr'>" + m + " (" + line + ")</div>");
@@ -400,7 +400,7 @@ if (!(x.candles > 0)) throw new Error("داده کافی نیست");
 const done = x.win + x.loss;
  out.textContent = COIN + "، حدود " + Math.round(x.candles / 48) + " روز\n" + "کندل دریافتی: " + d.t.length + "\n" +
 "رسیده به هدف: " + x.win + "، حد ضرر: " + x.loss + "\n" +
-(done ? "درصد موفقیت: " + Math.round(x.win / done * 100) + "٪\nجمع سود/زیان بدون کارمزد: " + x.sum.toFixed(2) + "٪" : "در این بازه معامله بسته‌شده‌ای نبود") +
+(done ? "درصد موفقیت: " + Math.round(x.win / done * 100) + "٪\nجمع سود/زیان بدون کارمزد: " + x.sum.toFixed(2) + "٪" : "در این بازه معامله بسته‌شده‌ای نبود") +"معامله بسته شده" + done + "( باز: " + x.open + ")\n +
 (done < 20 ? "\n⚠️ تعداد کم است؛ قابل اتکا نیست" : "");
 } catch (e) {
 out.textContent = "خطای آزمون: " + e.message;
