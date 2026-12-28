@@ -398,8 +398,7 @@ end = Number(d.t[0]) - 1;
 const x = backtest(d);
 if (!(x.candles > 0)) throw new Error("داده کافی نیست");
 const done = x.win + x.loss;
-out.textContent = COIN + "، حدود " + Math.round(x.candles / 48) + " روز\n" +
-"معامله بسته‌شده: " + done + " (باز: " + x.open + ")\n" +
+ out.textContent = COIN + "، حدود " + Math.round(x.candles / 48) + " روز\n" + "کندل دریافتی: " + d.t.length + "\n" +
 "رسیده به هدف: " + x.win + "، حد ضرر: " + x.loss + "\n" +
 (done ? "درصد موفقیت: " + Math.round(x.win / done * 100) + "٪\nجمع سود/زیان بدون کارمزد: " + x.sum.toFixed(2) + "٪" : "در این بازه معامله بسته‌شده‌ای نبود") +
 (done < 20 ? "\n⚠️ تعداد کم است؛ قابل اتکا نیست" : "");
