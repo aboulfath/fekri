@@ -123,7 +123,7 @@ const mark = v => v ? "✅ " : "❌ ";
  // سه کندل بسته آخر: قرمز، قرمز، سبز
   const [a, b, g] = [n - 3, n - 2, n - 1];
   const colors = c[a] < o[a] && c[b] < o[b] && c[g] > o[g];
-  const closes = c[a] > c[b] && c[b] < c[g];
+  const closes = c[a] > c[b] && c[b] < o[g];
   info = {
     ok: list[0] && list[2] && list[3], pattern: colors && closes, bottom: Math.min(l[a], l[b], l[g]), atr,
     support: Math.min(...l.slice(-96)), resist: Math.max(...h.slice(-96)), time: Date.now()
