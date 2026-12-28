@@ -19,7 +19,7 @@ button{width:100%;margin:4px 0}
 </head>
 <body>
 <h3 id="title">نوبیتکس</h3>
-<small>نسخه 10</small>
+<small>نسخه 11</small>
 <script>
 // اگر خطایی رخ دهد، روی صفحه نشان داده می‌شود
 window.onerror = (m, src, line) => document.body.insertAdjacentHTML("afterbegin", "<div style='background:#ff6b6b;color:#000;padding:8px' dir='ltr'>" + m + " (" + line + ")</div>");
@@ -389,7 +389,7 @@ const to = Math.floor(Date.now() / 1000);
 // داده در چند مرحله گرفته می‌شود تا بازه طولانی‌تر شود
 const d = {t:[], o:[], h:[], l:[], c:[]};
 for (let page = 0, end = to; page < 8 && d.t.length < 1700; page++) {
-const part = await load("udf/history?symbol=" + COIN + "USDT&resolution=30&countback=500&to=" + end);
+const part = await load("udf/history?symbol=" + COIN + "USDT&resolution=30&from=" + (end - 499 * 1800) + "&to=" +end);
 const k = (part.t || []).filter(t => !d.t.length || Number(t) < Number(d.t[0])).length;
 if (!k) break;
 for (const key in d) d[key] = part[key].slice(0, k).concat(d[key]);
