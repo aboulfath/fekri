@@ -307,5 +307,24 @@ mute.style.color = on || testing ? "red" : "";
 if (on || testing) beep(2);
 }, 1200);
 </script>
+
+<script>
+// ارزهای قبلی: با یک لمس انتخاب می‌شوند
+let coins = [];
+try { coins = JSON.parse(localStorage.getItem("coins")) || []; } catch (e) {}
+["ZEC", COIN].forEach(x => { if (!coins.includes(x)) coins.push(x); });
+try { localStorage.setItem("coins", JSON.stringify(coins)); } catch (e) {}
+const bar = document.createElement("div");
+coins.forEach(x => {
+const b = document.createElement("button");
+b.textContent = x === COIN ? "✅ " + x : x;
+b.style.cssText = "width:auto;margin:4px";
+b.onclick = () => { el("coin").value = x; el("change").onclick(); };
+bar.append(b);
+});
+el("change").after(bar);
+</script>
+
 </body>
+  
 </html>
