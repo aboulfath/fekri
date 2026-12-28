@@ -107,7 +107,11 @@ const d = await load("udf/history?symbol=" + COIN + "USDT&resolution=30&countbac
 // فقط کندل‌های بسته‌شده، تا سیگنال وسط کندل عوض نشود
 const n = d.t.filter(t => Number(t) + 1800 <= to).length;
 if (n < 100) throw new Error("داده کافی نیست");
-const c = d.c.slice(0, n).map(Number), h = d.h.slice(0, n).map(Number), o = d.o.slice(0, n).map(Number), l = d.l.slice(0, n).map(Number);
+const rc = d.c.slice(0, n).map(Number), ro = d.o.slice(0, n).map(Number);
+const h = d.h.slice(0, n).map(Number), l = d.l.slice(0, n).map(Number);
+// هیکن آشی، مثل چارت
+const c = rc.map((x, i) => (ro[i] + h[i] + l[i] + x) / 4), o = [(ro[0] + rc[0]) / 2];
+for (let i = 1; i < n; i++) o.push((o[i - 1] + c[i - 1]) / 2);
 const e20 = last(ema(c, 20)), e50 = last(ema(c, 50));
 const r = rsi(c, 30), tail = r.slice(-170);
 const sig = tail.reduce((x, y) => x + y, 0) / tail.length;
@@ -116,7 +120,7 @@ const macd = ema(c, 26).map((x, i) => fast[i] - x);
 const m = last(macd), ms = last(ema(macd, 9));
 const atr = h.slice(-14).reduce((sum, x, i) => {
 const j = n - 14 + i;
-return sum + Math.max(x - l[j], Math.abs(x - c[j - 1]), Math.abs(l[j] - c[j - 1]));
+return sum + Math.max(x - l[j], Math.abs(x - rc[j - 1]), Math.abs(l[j] - rc[j - 1]));
 }, 0) / 14;
 const list = [last(c) > e20, e20 > e50, last(r) > sig && last(r) > 50, m > ms];
 const mark = v => v ? "✅ " : "❌ ";
