@@ -324,7 +324,80 @@ bar.append(b);
 });
 el("change").after(bar);
 </script>
+<script>
+// آزمون گذشته: همین قواعد (با قیمت‌گذاری خودکار) روی کندل‌های قبلی
+const testBtn = document.createElement("button");
+testBtn.textContent = "آزمون گذشته";
+const out = document.createElement("div");
+out.className = "box";
+out.style.display = "none";
+el("ind").before(testBtn, out);
+const backtest = d => {
+const num = k => d[k].map(Number);
+const rc = num("c"), ro = num("o"), h = num("h"), l = num("l");
+const n = d.t.filter(t => Number(t) + 1800 <= Date.now() / 1000).length;
+const c = [], o = [(ro[0] + rc[0]) / 2];
+for (let i = 0; i < n; i++) c.push((ro[i] + h[i] + l[i] + rc[i]) / 4);
+for (let i = 1; i < n; i++) o.push((o[i - 1] + c[i - 1]) / 2);
+const e20 = ema(c, 20), r = rsi(c, 30), e12 = ema(c, 12), e26 = ema(c, 26);
+const macd = e26.map((x, k) => e12[k + 14] - x), sigm = ema(macd, 9);
+const tr = i => Math.max(h[i] - l[i], Math.abs(h[i] - rc[i - 1]), Math.abs(l[i] - rc[i - 1]));
+const ok = i => {
+const tail = r.slice(Math.max(0, i - 199), i - 29);
+const avg = tail.reduce((x, y) => x + y, 0) / tail.length;
+return c[i] > e20[i - 19] && r[i - 30] > avg && r[i - 30] > 50 && macd[i - 25] > sigm[i - 33];
+};
+const red = i => c[i] < o[i];
+const res = {win:0, loss:0, open:0, sum:0, candles:n - 200};
+let mode = "watch", p = null, from = 0;
+for (let i = 200; i < n; i++) {
+if (mode === "watch") {
+// سطح‌ها فقط از کندل‌های قبلی
+let atr = 0;
+for (let j = i - 14; j < i; j++) atr += tr(j) / 14;
+const sup = Math.min(...l.slice(i - 96, i)), top = Math.max(...h.slice(i - 96, i));
+const low = sup + atr * 0.5;
+p = {atr, low, stop: sup - atr, high: Math.max(top, low + atr * 3)};
+if (l[i] <= p.low && l[i] > p.stop) { mode = "armed"; from = i; }
+}
+if (mode === "armed") {
+if (l[i] <= p.stop) mode = "watch";
+else if (i - 2 >= from && red(i - 2) && red(i - 1) && c[i] > o[i] && c[i - 2] > c[i - 1] && c[i - 1] < c[i]
+&& ok(i) && rc[i] <= p.low + p.atr && rc[i] > p.stop && rc[i] < p.high) { p.entry = rc[i]; mode = "hold"; }
+} else if (mode === "hold") {
+// اگر هر دو در یک کندل باشند، محتاطانه ضرر حساب می‌شود
+const exit = l[i] <= p.stop ? p.stop : h[i] >= p.high ? p.high : 0;
+if (exit) {
+res[exit > p.entry ? "win" : "loss"]++;
+res.sum += (exit / p.entry - 1) * 100;
+mode = "watch";
+}
+}
+}
+if (mode === "hold") res.open = 1;
+return res;
+};
+testBtn.onclick = async () => {
+out.style.display = "";
+out.textContent = "در حال آزمون...";
+try {
+const to = Math.floor(Date.now() / 1000);
+const d = await load("udf/history?symbol=" + COIN + "USDT&resolution=30&countback=1500&to=" + to);
+const x = backtest(d);
+if (!(x.candles > 0)) throw new Error("داده کافی نیست");
+const done = x.win + x.loss;
+out.textContent = COIN + "، حدود " + Math.round(x.candles / 48) + " روز\n" +
+"معامله بسته‌شده: " + done + " (باز: " + x.open + ")\n" +
+"رسیده به هدف: " + x.win + "، حد ضرر: " + x.loss + "\n" +
+(done ? "درصد موفقیت: " + Math.round(x.win / done * 100) + "٪\nجمع سود/زیان بدون کارمزد: " + x.sum.toFixed(2) + "٪" : "در این بازه معامله بسته‌شده‌ای نبود") +
+(done < 20 ? "\n⚠️ تعداد کم است؛ قابل اتکا نیست" : "");
+} catch (e) {
+out.textContent = "خطای آزمون: " + e.message;
+}
+};
+</script>
 
+  
 </body>
   
 </html>
