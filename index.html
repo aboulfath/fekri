@@ -120,16 +120,19 @@ return sum + Math.max(x - l[j], Math.abs(x - c[j - 1]), Math.abs(l[j] - c[j - 1]
 }, 0) / 14;
 const list = [last(c) > e20, e20 > e50, last(r) > sig && last(r) > 50, m > ms];
 const mark = v => v ? "✅ " : "❌ ";
-// شش کندل بسته آخر: سه قرمز و بعد سه سبز؛ کف الگو روی قرمز سوم
-const colors = c.slice(-6).every((x, i) => i < 3 ? x < o[n - 6 + i] : x > o[n - 6 + i]);
-const bottom = l[n - 4] === Math.min(...l.slice(-6));
-info = {
-ok: list[0] && list[2] && list[3], pattern: colors && bottom, bottom: l[n - 4], atr,
-support: Math.min(...l.slice(-96)), resist: Math.max(...h.slice(-96)), time: Date.now()
-};
-el("ind").textContent =
-mark(colors) + "الگو: ۳ قرمز و ۳ سبز\n" +
-mark(colors && bottom) + "کف الگو روی قرمز سوم\n" +
+ // سه کندل بسته آخر: قرمز، قرمز، سبز
+  const [a, b, g] = [n - 3, n - 2, n - 1];
+  const colors = c[a] < o[a] && c[b] < o[b] && c[g] > o[g];
+  const closes = c[a] > c[b] && c[b] < c[g];
+  info = {
+    ok: list[0] && list[2] && list[3], pattern: colors && closes, bottom: Math.min(l[a], l[b], l[g]), atr,
+    support: Math.min(...l.slice(-96)), resist: Math.max(...h.slice(-96)), time: Date.now()
+  };
+  el("ind").textContent =
+    mark(colors) + "الگو: قرمز، قرمز، سبز\n" +
+    mark(closes) + "کلوز ۲ پایین‌تر از کلوز ۱ و ۳\n" +
+
+  
 mark(list[0]) + "قیمت بالای EMA20: " + fmt(e20) + "\n" +
 "ℹ️ فقط اطلاع، EMA50: " + fmt(e50) + "\n" +
 mark(list[2]) + "RSI: " + last(r).toFixed(1) + " / " + sig.toFixed(1) + "\n" +
