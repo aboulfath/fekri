@@ -19,13 +19,14 @@ button{width:100%;margin:4px 0}
 </head>
 <body>
 <h3 id="title">نوبیتکس</h3>
-<small>نسخه9</small>
+<small>نسخه ۱۱</small>
 <script>
 // اگر خطایی رخ دهد، روی صفحه نشان داده می‌شود
 window.onerror = (m, src, line) => document.body.insertAdjacentHTML("afterbegin", "<div style='background:#ff6b6b;color:#000;padding:8px' dir='ltr'>" + m + " (" + line + ")</div>");
 </script>
 <p>ارز <input id="coin" dir="ltr" autocapitalize="characters" autocomplete="off" placeholder="BTC"></p>
 <button id="change">تغییر ارز</button>
+<p>تایم‌فریم <select id="tf"><option value="15">۱۵ دقیقه</option><option value="30">۳۰ دقیقه</option><option value="60">۱ ساعت</option><option value="240">۴ ساعت</option></select></p>
 <div id="price">...</div>
 <small id="status">در حال اتصال...</small>
 <div id="state" class="box">صبر کنید ⏳</div>
@@ -47,6 +48,10 @@ try { COIN = localStorage.getItem("coin") || "ZEC"; } catch (e) {}
 // تنظیمات هر ارز جدا ذخیره می‌شود
 const KEY = COIN === "ZEC" ? "zecSmart" : "smart_" + COIN;
 const fmt = x => Number(x.toPrecision(6));
+let TF = "30";
+try { TF = localStorage.getItem("tf") || "30"; } catch (e) {}
+if (!["15", "30", "60", "240"].includes(TF)) TF = "30";
+const STEP = Number(TF) * 60; // طول هر کندل به ثانیه
 el("title").textContent = document.title = COIN + "/USDT نوبیتکس";
 el("coin").value = COIN;
 let s = {low:0, high:0, stop:0, mode:"off", entry:0, msg:""};
@@ -57,6 +62,7 @@ const now = () => new Date().toLocaleTimeString("en-GB");
 const num = v => Number(String(v).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace("٫", "."));
 
 const unlock = () => {
+try { navigator.audioSession.type = "playback"; } catch (e) {}
 try {
 audio = audio || new (window.AudioContext || window.webkitAudioContext)();
 audio.resume();
@@ -108,9 +114,9 @@ return await r.json();
 
 const indicators = async () => {
 const to = Math.floor(Date.now() / 1000);
-const d = await load("udf/history?symbol=" + COIN + "USDT&resolution=30&countback=500&to=" + to);
+const d = await load("udf/history?symbol=" + COIN + "USDT&resolution=" + TF + "&countback=500&to=" + to);
 // فقط کندل‌های بسته‌شده، تا سیگنال وسط کندل عوض نشود
-const n = d.t.filter(t => Number(t) + 1800 <= to).length;
+const n = d.t.filter(t => Number(t) + STEP <= to).length;
 if (n < 100) throw new Error("داده کافی نیست");
 const rc = d.c.slice(0, n).map(Number), ro = d.o.slice(0, n).map(Number);
 const h = d.h.slice(0, n).map(Number), l = d.l.slice(0, n).map(Number);
@@ -134,7 +140,7 @@ const [a, b, g] = [n - 3, n - 2, n - 1];
 const colors = c[a] < o[a] && c[b] < o[b] && c[g] > o[g];
 const closes = c[a] > c[b] && c[b] < c[g];
 info = {
-ok: list[0] && list[2] && list[3], pattern: colors && closes, end1: Number(d.t[a]) + 1800, atr,
+ok: (!use.ema || list[0]) && (!use.rsi || list[2]) && (!use.macd || list[3]), pattern: !use.pat || colors && closes, end1: Number(d.t[use.pat ? a : g]) + STEP, atr,
 support: Math.min(...l.slice(-96)), resist: Math.max(...h.slice(-96)), time: Date.now()
 };
 el("ind").textContent =
@@ -144,7 +150,7 @@ mark(list[0]) + "قیمت بالای EMA20: " + fmt(e20) + "\n" +
 "ℹ️ فقط اطلاع، EMA50: " + fmt(e50) + "\n" +
 mark(list[2]) + "RSI: " + last(r).toFixed(1) + " / " + sig.toFixed(1) + "\n" +
 mark(list[3]) + "MACD: " + m.toPrecision(3) + " / " + ms.toPrecision(3) + "\n" +
-"حمایت / مقاومت ۴۸ ساعت: " + fmt(info.support) + " / " + fmt(info.resist);
+"حمایت / مقاومت " + 96 * STEP / 3600 + " ساعت: " + fmt(info.support) + " / " + fmt(info.resist);
 };
 
 const render = () => {
@@ -175,7 +181,7 @@ beep(1);
 }
 if (s.mode === "armed") {
 if (price <= s.stop) { s.mode = "watch"; save(); }
- else if (!(use.pat || use.ema || use.rsi || use.macd) ? price <= s.low : fresh && info.pattern && info.ok && info.end1 > s.armedAt / 1000 && price <= s.low + info.atr) {
+else if (!(use.pat || use.ema || use.rsi || use.macd) ? price <= s.low : fresh && info.pattern && info.ok && info.end1 > s.armedAt / 1000 && price <= s.low + info.atr) {
 s.entry = price;
 signal("hold", "موقع خرید ✅", 3);
 }
@@ -218,6 +224,11 @@ render();
 };
 el("reset").onclick = () => { s.mode = "off"; s.msg = ""; save(); render(); };
 el("test").onclick = () => { unlock(); beep(2); };
+el("tf").value = TF;
+el("tf").onchange = () => {
+try { localStorage.setItem("tf", el("tf").value); } catch (e) { return alert("ذخیره ممکن نشد"); }
+location.reload();
+};
 el("change").onclick = async () => {
 const coin = el("coin").value.trim().toUpperCase();
 if (!/^[A-Z0-9]+$/.test(coin)) return alert("نماد را انگلیسی بنویسید، مثل BTC");
@@ -339,7 +350,7 @@ el("ind").before(testBtn, out);
 const backtest = d => {
 const num = k => d[k].map(Number);
 const rc = num("c"), ro = num("o"), h = num("h"), l = num("l");
-const n = d.t.filter(t => Number(t) + 1800 <= Date.now() / 1000).length;
+const n = d.t.filter(t => Number(t) + STEP <= Date.now() / 1000).length;
 const c = [], o = [(ro[0] + rc[0]) / 2];
 for (let i = 0; i < n; i++) c.push((ro[i] + h[i] + l[i] + rc[i]) / 4);
 for (let i = 1; i < n; i++) o.push((o[i - 1] + c[i - 1]) / 2);
@@ -349,7 +360,7 @@ const tr = i => Math.max(h[i] - l[i], Math.abs(h[i] - rc[i - 1]), Math.abs(l[i] 
 const ok = i => {
 const tail = r.slice(Math.max(0, i - 199), i - 29);
 const avg = tail.reduce((x, y) => x + y, 0) / tail.length;
-return c[i] > e20[i - 19] && r[i - 30] > avg && r[i - 30] > 50 && macd[i - 25] > sigm[i - 33];
+return (!use.ema || c[i] > e20[i - 19]) && (!use.rsi || r[i - 30] > avg && r[i - 30] > 50) && (!use.macd || macd[i - 25] > sigm[i - 33]);
 };
 const red = i => c[i] < o[i];
 const res = {win:0, loss:0, open:0, sum:0, candles:n - 200};
@@ -366,7 +377,7 @@ if (l[i] <= p.low && l[i] > p.stop) { mode = "armed"; from = i; }
 }
 if (mode === "armed") {
 if (l[i] <= p.stop) mode = "watch";
-else if (i - 2 >= from && red(i - 2) && red(i - 1) && c[i] > o[i] && c[i - 2] > c[i - 1] && c[i - 1] < c[i]
+else if ((!use.pat || i - 2 >= from && red(i - 2) && red(i - 1) && c[i] > o[i] && c[i - 2] > c[i - 1] && c[i - 1] < c[i])
 && ok(i) && rc[i] <= p.low + p.atr && rc[i] > p.stop && rc[i] < p.high) { p.entry = rc[i]; mode = "hold"; }
 } else if (mode === "hold") {
 // اگر هر دو در یک کندل باشند، محتاطانه ضرر حساب می‌شود
@@ -386,11 +397,19 @@ out.style.display = "";
 out.textContent = "در حال آزمون...";
 try {
 const to = Math.floor(Date.now() / 1000);
-const d = await load("udf/history?symbol=" + COIN + "USDT&resolution=30&countback=1500&to=" + to);
+// داده در چند مرحله گرفته می‌شود تا بازه طولانی‌تر شود
+const d = {t:[], o:[], h:[], l:[], c:[]};
+for (let page = 0, end = to; page < 8 && d.t.length < 1700; page++) {
+const part = await load("udf/history?symbol=" + COIN + "USDT&resolution=" + TF + "&from=" + (end - 499 * STEP) + "&to=" + end);
+const k = (part.t || []).filter(t => !d.t.length || Number(t) < Number(d.t[0])).length;
+if (!k) break;
+for (const key in d) d[key] = part[key].slice(0, k).concat(d[key]);
+end = Number(d.t[0]) - 1;
+}
 const x = backtest(d);
 if (!(x.candles > 0)) throw new Error("داده کافی نیست");
 const done = x.win + x.loss;
-out.textContent = COIN + "، حدود " + Math.round(x.candles / 48) + " روز\n" +
+out.textContent = COIN + "، حدود " + Math.round(x.candles * STEP / 86400) + " روز\n" + "کندل دریافتی: " + d.t.length + "\n" +
 "معامله بسته‌شده: " + done + " (باز: " + x.open + ")\n" +
 "رسیده به هدف: " + x.win + "، حد ضرر: " + x.loss + "\n" +
 (done ? "درصد موفقیت: " + Math.round(x.win / done * 100) + "٪\nجمع سود/زیان بدون کارمزد: " + x.sum.toFixed(2) + "٪" : "در این بازه معامله بسته‌شده‌ای نبود") +
@@ -419,7 +438,6 @@ nextInd = 0;
 el("ind").textContent = "در حال محاسبه...";
 };
 label.style.cssText = "display:inline-block;margin:4px 10px;white-space:nowrap";
-
 label.append(tick, " " + name);
 opts.append(label);
 });
