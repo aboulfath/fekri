@@ -19,7 +19,7 @@ button{width:100%;margin:4px 0}
 </head>
 <body>
 <h3 id="title">نوبیتکس</h3>
-<small>نسخه ۸</small>
+<small>نسخه9</small>
 <script>
 // اگر خطایی رخ دهد، روی صفحه نشان داده می‌شود
 window.onerror = (m, src, line) => document.body.insertAdjacentHTML("afterbegin", "<div style='background:#ff6b6b;color:#000;padding:8px' dir='ltr'>" + m + " (" + line + ")</div>");
@@ -399,6 +399,30 @@ out.textContent = COIN + "، حدود " + Math.round(x.candles / 48) + " روز\
 out.textContent = "خطای آزمون: " + e.message;
 }
 };
+</script>
+<script>
+// روشن و خاموش کردن شرط‌ها (برای پایش و آزمون گذشته)
+var use = {pat:true, ema:true, rsi:true, macd:true};
+try { Object.assign(use, JSON.parse(localStorage.getItem("use"))); } catch (e) {}
+const opts = document.createElement("div");
+opts.className = "box";
+[["pat", "الگوی کندل"], ["ema", "EMA20"], ["rsi", "RSI"], ["macd", "MACD"]].forEach(([key, name]) => {
+const label = document.createElement("label"), tick = document.createElement("input");
+tick.type = "checkbox";
+tick.checked = use[key];
+tick.style.width = "auto";
+tick.onchange = () => {
+use[key] = tick.checked;
+try { localStorage.setItem("use", JSON.stringify(use)); } catch (e) {}
+info = null;
+nextInd = 0;
+el("ind").textContent = "در حال محاسبه...";
+};
+label.style.margin = "0 6px";
+label.append(tick, " " + name);
+opts.append(label);
+});
+el("ind").before(opts);
 </script>
 </body>
 </html>
