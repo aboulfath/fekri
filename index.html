@@ -175,7 +175,7 @@ beep(1);
 }
 if (s.mode === "armed") {
 if (price <= s.stop) { s.mode = "watch"; save(); }
-else if (fresh && info.pattern && info.ok && info.end1 > s.armedAt / 1000 && price <= s.low + info.atr) {
+ else if (!(use.pat || use.ema || use.rsi || use.macd) ? price <= s.low : fresh && info.pattern && info.ok && info.end1 > s.armedAt / 1000 && price <= s.low + info.atr) {
 s.entry = price;
 signal("hold", "موقع خرید ✅", 3);
 }
@@ -418,7 +418,8 @@ info = null;
 nextInd = 0;
 el("ind").textContent = "در حال محاسبه...";
 };
-label.style.margin = "0 6px";
+label.style.cssText = "display:inline-block;margin:4px 10px;white-space:nowrap";
+
 label.append(tick, " " + name);
 opts.append(label);
 });
