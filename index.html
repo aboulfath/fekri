@@ -19,7 +19,7 @@ button{width:100%;margin:4px 0}
 </head>
 <body>
 <h3 id="title">نوبیتکس</h3>
-<small>نسخه 12</small>
+<small>نسخه ۸</small>
 <script>
 // اگر خطایی رخ دهد، روی صفحه نشان داده می‌شود
 window.onerror = (m, src, line) => document.body.insertAdjacentHTML("afterbegin", "<div style='background:#ff6b6b;color:#000;padding:8px' dir='ltr'>" + m + " (" + line + ")</div>");
@@ -386,27 +386,19 @@ out.style.display = "";
 out.textContent = "در حال آزمون...";
 try {
 const to = Math.floor(Date.now() / 1000);
-// داده در چند مرحله گرفته می‌شود تا بازه طولانی‌تر شود
-const d = {t:[], o:[], h:[], l:[], c:[]};
-for (let page = 0, end = to; page < 8 && d.t.length < 1700; page++) {
-const part = await load("udf/history?symbol=" + COIN + "USDT&resolution=30&from=" + (end - 499 * 1800) + "&to=" +end);
-const k = (part.t || []).filter(t => !d.t.length || Number(t) < Number(d.t[0])).length;
-if (!k) break;
-for (const key in d) d[key] = part[key].slice(0, k).concat(d[key]);
-end = Number(d.t[0]) - 1;
-}
+const d = await load("udf/history?symbol=" + COIN + "USDT&resolution=30&countback=1500&to=" + to);
 const x = backtest(d);
 if (!(x.candles > 0)) throw new Error("داده کافی نیست");
 const done = x.win + x.loss;
- out.textContent = COIN + "، حدود " + Math.round(x.candles / 48) + " روز\n" + "کندل دریافتی: " + d.t.length + "\n" +
+out.textContent = COIN + "، حدود " + Math.round(x.candles / 48) + " روز\n" +
+"معامله بسته‌شده: " + done + " (باز: " + x.open + ")\n" +
 "رسیده به هدف: " + x.win + "، حد ضرر: " + x.loss + "\n" +
-(done ? "درصد موفقیت: " + Math.round(x.win / done * 100) + "٪\nجمع سود/زیان بدون کارمزد: " + x.sum.toFixed(2) + "٪" : "در این بازه معامله بسته‌شده‌ای نبود") +"معامله بسته شده" + done + "( باز: " + x.open + ")\n +
+(done ? "درصد موفقیت: " + Math.round(x.win / done * 100) + "٪\nجمع سود/زیان بدون کارمزد: " + x.sum.toFixed(2) + "٪" : "در این بازه معامله بسته‌شده‌ای نبود") +
 (done < 20 ? "\n⚠️ تعداد کم است؛ قابل اتکا نیست" : "");
 } catch (e) {
 out.textContent = "خطای آزمون: " + e.message;
 }
 };
 </script>
- 
 </body>
 </html>
