@@ -420,3 +420,46 @@ out.textContent = "خطای آزمون: " + e.message;
 };
 </script>
 <script>
+// روشن و خاموش کردن شرط‌ها (برای پایش و آزمون گذشته)
+var use = {pat:true, ema:true, rsi:true, macd:true};
+try { Object.assign(use, JSON.parse(localStorage.getItem("use"))); } catch (e) {}
+const opts = document.createElement("div");
+opts.className = "box";
+[["pat", "الگوی کندل"], ["ema", "EMA20"], ["rsi", "RSI"], ["macd", "MACD"]].forEach(([key, name]) => {
+const label = document.createElement("label"), tick = document.createElement("input");
+tick.type = "checkbox";
+tick.checked = use[key];
+tick.style.width = "auto";
+tick.onchange = () => {
+use[key] = tick.checked;
+try { localStorage.setItem("use", JSON.stringify(use)); } catch (e) {}
+info = null;
+nextInd = 0;
+el("ind").textContent = "در حال محاسبه...";
+};
+label.style.cssText = "display:inline-block;margin:4px 10px;white-space:nowrap";
+label.append(tick, " " + name);
+opts.append(label);
+});
+el("ind").before(opts);
+</script>
+<script>
+// بازه کف و سقف: با هر کلیک نزدیک‌تر می‌شود
+var WIN = 96; // تعداد کندل
+try { WIN = Number(localStorage.getItem("win")) || 96; } catch (e) {}
+const winBtn = document.createElement("button");
+const winText = () => winBtn.textContent = "بازه کف و سقف: " + WIN * STEP / 3600 + " ساعت 🔄";
+winText();
+winBtn.onclick = () => {
+WIN = WIN > 12 ? WIN / 2 : 96;
+try { localStorage.setItem("win", WIN); } catch (e) {}
+winText();
+if (s.mode === "armed") { s.mode = "watch"; save(); render(); }
+info = null;
+nextInd = 0;
+el("ind").textContent = "در حال محاسبه...";
+};
+el("suggest").before(winBtn);
+</script>
+</body>
+</html>
