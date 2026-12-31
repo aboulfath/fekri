@@ -327,7 +327,7 @@ if (on || testing) beep(2);
 // ارزهای قبلی: با یک لمس انتخاب می‌شوند
 let coins = [];
 try { coins = JSON.parse(localStorage.getItem("coins")) || []; } catch (e) {}
-["ZEC", "ALGO", "PUMP", "MMT", COIN].forEach(x => { if (!coins.includes(x)) coins.push(x); });
+["ZEC", "ALGO", "PUMP", "MMT", "STRK" , "DOGE" , COIN].forEach(x => { if (!coins.includes(x)) coins.push(x); });
 try { localStorage.setItem("coins", JSON.stringify(coins)); } catch (e) {}
 const bar = document.createElement("div");
 coins.forEach(x => {
